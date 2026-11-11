@@ -19,11 +19,11 @@ import urllib.request
 
 OWNER = "gigafc2026"
 REPO = "pindai-aman"
-TAG = "v1.0"
-TITLE = "Pindai Aman v1.0"
-ASSET_NAME = "pindai-aman-v1.0.apk"
+TAG = os.environ.get("RELEASE_TAG", "v1.1")
+TITLE = os.environ.get("RELEASE_TITLE", "Pindai Aman v1.1")
+ASSET_NAME = os.environ.get("RELEASE_ASSET", "pindai-aman-v1.1.apk")
 APK = os.path.join("app", "build", "outputs", "apk", "release", "app-release.apk")
-NOTES = "RELEASE_NOTES_v1.0.md"
+NOTES = os.environ.get("RELEASE_NOTES", "RELEASE_NOTES_v1.1.md")
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
 

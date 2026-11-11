@@ -17,6 +17,13 @@ import java.util.Map;
  * International's Security Lab (Pegasus, Predator, the 2023 Android campaign,
  * NoviSpy), the MVT project and the stalkerware-indicators project. Everything is
  * bundled as assets: the app has no INTERNET permission and downloads nothing.
+ *
+ * Four indicator types are supported:
+ *   domains.tsv        host/domain -> campaign
+ *   packages.tsv       package name -> campaign + grade
+ *   props.tsv          system property name -> campaign
+ *   apk_sha256.tsv     APK file hash -> campaign (exact sample match)
+ *   certs.tsv          signing certificate hash -> algorithm + campaign
  */
 public final class IocStore {
 
@@ -33,6 +40,9 @@ public final class IocStore {
     private final Map<String, String> domains = new HashMap<String, String>();
     private final Map<String, PkgIoc> packages = new HashMap<String, PkgIoc>();
     private final Map<String, String> props = new HashMap<String, String>();
+    private final Map<String, String> apkHashes = new HashMap<String, String>();
+    private final Map<String, String> certSha1 = new HashMap<String, String>();
+    private final Map<String, String> certSha256 = new HashMap<String, String>();
 
     private IocStore() {
     }
@@ -45,7 +55,9 @@ public final class IocStore {
         IocStore store = new IocStore();
         store.readPairs(context, "iocs/domains.tsv", store.domains);
         store.readPairs(context, "iocs/props.tsv", store.props);
+        store.readPairs(context, "iocs/apk_sha256.tsv", store.apkHashes);
         store.readPackages(context, "iocs/packages.tsv");
+        store.readCerts(context, "iocs/certs.tsv");
         return store;
     }
 
@@ -57,14 +69,14 @@ public final class IocStore {
             while ((line = reader.readLine()) != null) {
                 int tab = line.indexOf('\t');
                 if (tab <= 0) continue;
-                String key = line.substring(0, tab).trim();
+                String key = line.substring(0, tab).trim().toLowerCase(Locale.US);
                 String value = line.substring(tab + 1).trim();
                 if (!key.isEmpty() && !target.containsKey(key)) {
                     target.put(key, value);
                 }
             }
         } catch (Throwable ignored) {
-            // A missing asset only disables IOC matching; the rest of the app still works.
+            // A missing asset only disables that indicator type.
         } finally {
             close(reader);
         }
@@ -90,6 +102,30 @@ public final class IocStore {
         }
     }
 
+    private void readCerts(Context context, String asset) {
+        BufferedReader reader = null;
+        try {
+            reader = open(context, asset);
+            String line;
+            while ((line = reader.readLine()) != null) {
+                String[] parts = line.split("\t");
+                if (parts.length < 3) continue;
+                String hash = parts[0].trim().toLowerCase(Locale.US);
+                String algorithm = parts[1].trim().toLowerCase(Locale.US);
+                String campaign = parts[2].trim();
+                if (hash.isEmpty()) continue;
+                if ("sha1".equals(algorithm)) {
+                    if (!certSha1.containsKey(hash)) certSha1.put(hash, campaign);
+                } else if ("sha256".equals(algorithm)) {
+                    if (!certSha256.containsKey(hash)) certSha256.put(hash, campaign);
+                }
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            close(reader);
+        }
+    }
+
     private static BufferedReader open(Context context, String asset) throws Exception {
         InputStream in = context.getAssets().open(asset);
         return new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
@@ -104,16 +140,32 @@ public final class IocStore {
         }
     }
 
-    /** Returns the campaign that published this package name, or null. */
     public PkgIoc packageHit(String packageName) {
         if (packageName == null) return null;
         return packages.get(packageName.trim());
     }
 
-    /** Returns the campaign that published this system property name, or null. */
     public String propHit(String name) {
         if (name == null) return null;
         return props.get(name.trim());
+    }
+
+    /** Exact APK file hash match against known spyware/stalkerware samples. */
+    public String apkHit(String sha256) {
+        if (sha256 == null) return null;
+        return apkHashes.get(sha256.trim().toLowerCase(Locale.US));
+    }
+
+    /** Signing-certificate match; checks both SHA-1 and SHA-256 fingerprints. */
+    public String certHit(String sha1, String sha256) {
+        if (sha256 != null) {
+            String hit = certSha256.get(sha256.trim().toLowerCase(Locale.US));
+            if (hit != null) return hit;
+        }
+        if (sha1 != null) {
+            return certSha1.get(sha1.trim().toLowerCase(Locale.US));
+        }
+        return null;
     }
 
     /**
@@ -177,5 +229,13 @@ public final class IocStore {
 
     public int propCount() {
         return props.size();
+    }
+
+    public int apkHashCount() {
+        return apkHashes.size();
+    }
+
+    public int certCount() {
+        return certSha1.size() + certSha256.size();
     }
 }

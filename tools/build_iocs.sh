@@ -31,6 +31,8 @@ fetch "$BASE/2021-07-18_nso/domains.txt"              "$RAW/pegasus_domains.txt"
 fetch "$BASE/2021-12-16_cytrox/domains.txt"           "$RAW/predator_domains.txt"
 fetch "$BASE/2024-12-16_serbia_novispy/domains.txt"   "$RAW/novispy_domains.txt"
 fetch "$BASE/2024-12-16_serbia_novispy/package_names.txt" "$RAW/novispy_packages.txt"
+fetch "$BASE/2024-12-16_serbia_novispy/package_cert_hashes.txt" "$RAW/novispy_certs.txt"
+fetch "$BASE/2024-12-16_serbia_novispy/sha256.txt" "$RAW/novispy_sha256.txt"
 fetch "$BASE/2023-03-29_android_campaign/domains.txt" "$RAW/android_campaign_domains.txt"
 fetch "$BASE/2023-03-29_android_campaign/android_properties.txt" "$RAW/android_props.txt"
 fetch "$STALK/generated/hosts_full"                   "$RAW/stalkerware_hosts.txt"
@@ -66,6 +68,19 @@ rm -f "$OUT/domains.raw.tsv"
 tr -d '\r' < "$RAW/android_props.txt" | sed 's/[[:space:]]//g' | grep -E '^[a-z0-9_.]+$' \
   | awk '{print $0 "\tKampanye Android 2023"}' | LC_ALL=C sort > "$OUT/props.tsv"
 
+# exact APK file hashes (sample match) and signing-certificate hashes
+{
+  awk -F',' 'NR>1{gsub(/"/,"",$1); if ($1 ~ /^[0-9a-fA-F]{64}$/) print tolower($1) "\tStalkerware komersial"}' "$RAW/samples.csv"
+  awk 'NF{print $0 "\tNoviSpy"}' "$RAW/novispy_sha256.txt"
+} | awk -F'\t' '!seen[$1]++' | LC_ALL=C sort > "$OUT/apk_sha256.tsv"
+
+{
+  awk -F',' 'NR>1{gsub(/"/,"",$3); if ($3 ~ /^[0-9a-fA-F]{40}$/) print tolower($3) "\tsha1\tStalkerware komersial"}' "$RAW/samples.csv"
+  awk 'NF{print $0 "\tsha256\tNoviSpy"}' "$RAW/novispy_certs.txt"
+} | awk -F'\t' '!seen[$1 $2]++' | LC_ALL=C sort > "$OUT/certs.tsv"
+
 echo "domains:  $(wc -l < "$OUT/domains.tsv")"
 echo "packages: $(wc -l < "$OUT/packages.tsv")"
 echo "props:    $(wc -l < "$OUT/props.tsv")"
+echo "apk hash: $(wc -l < "$OUT/apk_sha256.tsv")"
+echo "certs:    $(wc -l < "$OUT/certs.tsv")"

@@ -14,7 +14,7 @@ langkah apa yang harus diambil setelahnya.
 
 ---
 
-## 1. Apa yang diperiksa (9 modul, semuanya offline)
+## 1. Apa yang diperiksa (12 modul, semuanya offline)
 
 | Modul | Isi pemeriksaan |
 |---|---|
@@ -27,12 +27,17 @@ langkah apa yang harus diambil setelahnya.
 | Jaringan | VPN aktif, always-on VPN, proxy global |
 | Pengaturan berisiko | ADB aktif, Play Protect mati, jam manual, aplikasi lokasi palsu |
 | SMS & IOC | Mencocokkan host/URL di kotak masuk SMS dengan 4.957 domain indikator (opsional, perlu izin `READ_SMS`) |
+| Hash APK & sertifikat | SHA-256 setiap APK pihak ketiga vs 3.232 sampel; hash sertifikat penandatangan vs 653 sertifikat (SHA-1/SHA-256) |
+| Handler default & keyboard | Penangan SMS/telepon default, keyboard aktif, overlay + izin sensitif, akses riwayat penggunaan |
+| WhatsApp | Versi vs batas CVE-2019-3568, instalasi non-Play, klon/mod WhatsApp, aplikasi lain yang bisa membaca WhatsApp |
 
 Data indikator dibundel di `app/src/main/assets/iocs/`:
 
 * `domains.tsv` — 4.957 host/domain (Pegasus, Predator, kampanye Android 2023, NoviSpy, stalkerware)
 * `packages.tsv` — 193 nama package (4 NoviSpy + sampel stalkerware komersial)
 * `props.tsv` — 3 nama properti sistem kampanye Android 2023
+* `apk_sha256.tsv` — 3.232 hash SHA-256 berkas APK sampel (stalkerware + NoviSpy)
+* `certs.tsv` — 653 hash sertifikat penandatangan (650 SHA-1 stalkerware + 3 SHA-256 NoviSpy)
 
 Sumber: Amnesty International Security Lab (`AmnestyTech/investigations`), MVT/AndroidQF
 (`mvt-project`), dan `AssoEchap/stalkerware-indicators`. Regenerasi dengan:

@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 import id.pindai.aman.core.CheckResult;
+import id.pindai.aman.core.Export;
 import id.pindai.aman.core.Finding;
 import id.pindai.aman.core.IocStore;
 import id.pindai.aman.core.ScanReport;
@@ -162,8 +163,8 @@ public class MainActivity extends Activity {
             color = Ui.ACCENT;
             badge = "Belum dipindai";
             title = "Mulai dari sini";
-            subtitle = "Sembilan pemeriksaan lokal: aplikasi, aksesibilitas, admin perangkat, integritas "
-                    + "sistem, jaringan, pengaturan, dan tautan SMS.";
+            subtitle = "Dua belas pemeriksaan lokal: aplikasi, hash APK & sertifikat, aksesibilitas, "
+                    + "handler default, WhatsApp, integritas sistem, jaringan, dan tautan SMS.";
         } else if (verdict == Severity.HIGH) {
             color = Ui.HIGH;
             badge = "Risiko tinggi";
@@ -253,8 +254,9 @@ public class MainActivity extends Activity {
                 Ui.badgeRow(this, "Privasi", Ui.ACCENT),
                 Ui.text(this, "Tidak ada data yang keluar dari HP ini", 15, Ui.TEXT, true),
                 Ui.text(this, "Aplikasi ini tidak meminta izin INTERNET sama sekali. " + iocStore.domainCount()
-                        + " domain dan " + iocStore.packageCount() + " nama package indikator dibundel di dalam "
-                        + "aplikasi dan dicocokkan secara lokal.", 13, Ui.MUTED, false));
+                        + " domain, " + iocStore.packageCount() + " nama package, " + iocStore.apkHashCount()
+                        + " hash APK, dan " + iocStore.certCount() + " hash sertifikat indikator dibundel di "
+                        + "dalam aplikasi dan dicocokkan secara lokal.", 13, Ui.MUTED, false));
 
         Ui.addCard(content,
                 Ui.text(this, "Baca ini sebelum percaya hasilnya", 15, Ui.TEXT, true),
@@ -406,6 +408,12 @@ public class MainActivity extends Activity {
                     public void onClick(View v) {
                         saveReport();
                     }
+                }),
+                Ui.button(this, "Ekspor JSON (untuk analis/MVT)", false, new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        exportJson();
+                    }
                 }));
     }
 
@@ -427,6 +435,11 @@ public class MainActivity extends Activity {
 
         content.addView(Ui.section(this, "Lakukan sekarang"));
         for (String[] item : GuideText.SEKARANG) {
+            Ui.addCard(content, Ui.text(this, item[0], 15, Ui.TEXT, true), body(item[1]));
+        }
+
+        content.addView(Ui.section(this, "WhatsApp: jalur yang Anda sebut"));
+        for (String[] item : GuideText.WHATSAPP) {
             Ui.addCard(content, Ui.text(this, item[0], 15, Ui.TEXT, true), body(item[1]));
         }
 
@@ -469,30 +482,52 @@ public class MainActivity extends Activity {
 
     private void populateAbout() {
         Ui.addCard(content,
-                Ui.text(this, "Pindai Aman 1.0", 20, Ui.TEXT, true),
+                Ui.text(this, "Pindai Aman 1.1", 20, Ui.TEXT, true),
                 Ui.text(this, "Pemeriksa indikator spyware untuk Android. Dibuat untuk pemeriksaan diri "
                         + "pada perangkat sendiri.", 13, Ui.MUTED, false));
 
         Ui.addCard(content,
                 Ui.text(this, "Yang diperiksa", 15, Ui.TEXT, true),
                 Ui.text(this,
-                        "• Nama package yang cocok dengan indikator kampanye dan stalkerware\n"
-                                + "• Aplikasi tanpa ikon dan aplikasi sideload dengan izin sensitif\n"
-                                + "• Kombinasi izin berpola pengawasan (SMS, mikrofon, kamera, lokasi)\n"
-                                + "• Layanan aksesibilitas dan akses notifikasi pihak ketiga\n"
-                                + "• Admin perangkat, Device Owner, profil kerja\n"
-                                + "• Root, status verified boot, SELinux, build non-rilis, properti sistem\n"
-                                + "• VPN, proxy, ADB, verifikasi aplikasi, lokasi palsu\n"
+                        "• Hash SHA-256 setiap APK pihak ketiga terhadap " + iocStore.apkHashCount()
+                                + " sampel spyware/stalkerware\n"
+                                + "• Hash sertifikat penandatangan terhadap " + iocStore.certCount()
+                                + " sertifikat sampel\n"
+                                + "• Nama package yang cocok dengan indikator kampanye dan stalkerware\n"
+                                + "• Aplikasi tanpa ikon, sideload, dan lokasi pemasangan tidak biasa\n"
+                                + "• Kombinasi izin yang benar-benar DIBERIKAN, bukan sekadar diminta\n"
+                                + "• Layanan aksesibilitas: kapabilitas layar + status isAccessibilityTool\n"
+                                + "• Akses notifikasi, admin perangkat, Device Owner, profil kerja\n"
+                                + "• Penangan SMS/telepon default, keyboard aktif, overlay, akses penggunaan\n"
+                                + "• WhatsApp: versi vs batas CVE-2019-3568, klon/mod, aplikasi yang bisa membacanya\n"
+                                + "• Root, verified boot, SELinux, build non-rilis, properti sistem kampanye\n"
+                                + "• VPN, proxy, ADB, Play Protect, jam manual, lokasi palsu\n"
                                 + "• Tautan di SMS terhadap " + iocStore.domainCount() + " domain indikator",
                         13, Ui.MUTED, false));
 
         Ui.addCard(content,
+                Ui.text(this, "Kenapa aplikasi ini TIDAK bisa memastikan Anda disadap", 15, Ui.TEXT, true),
+                Ui.text(this, "Pegasus di Android tidak berbentuk aplikasi biasa. Pada 2018–2020, satu-satunya "
+                                + "vektor zero-click Android adalah WhatsApp (CVE-2019-3568, ditambal pada versi "
+                                + "2.19.134): panggilan masuk yang tidak perlu dijawab, dan panggilan itu sering "
+                                + "dihapus dari riwayat. Implant kemudian berjalan di dalam proses sistem.\n\n"
+                                + "Tanpa root, aplikasi mana pun — termasuk ini — tidak bisa membaca /data, memori, "
+                                + "proses berjalan, basis data WhatsApp, atau log sistem. Jadi aplikasi ini bisa "
+                                + "menemukan bukti yang tertinggal (hash, sertifikat, package, izin, konfigurasi), "
+                                + "tetapi tidak bisa menyatakan perangkat bersih.\n\n"
+                                + "Satu-satunya cara menaikkan peluang bukti: akuisisi AndroidQF lalu analisis MVT "
+                                + "oleh orang yang paham forensik. Itu ada di tab Panduan.",
+                        13, Ui.MUTED, false));
+
+        Ui.addCard(content,
                 Ui.text(this, "Batasan yang harus Anda tahu", 15, Ui.TEXT, true),
-                Ui.text(this, "• Tidak punya akses root, jadi tidak bisa membaca /data, memori, atau proses\n"
-                                + "• Tidak mendeteksi serangan zero-click terbaru yang belum punya indikator publik\n"
-                                + "• Tidak bisa memastikan perangkat bersih — hanya melaporkan kecocokan\n"
-                                + "• Bisa salah tuduh: aplikasi sah kadang memakai nama package generik\n"
-                                + "• Aplikasi yang bisa menyembunyikan diri dari daftar package tidak akan terlihat",
+                Ui.text(this, "• Tidak punya akses root: /data, memori, dan proses tidak terbaca\n"
+                                + "• Hash APK hanya cocok bila sampelnya sudah publik; implan sistem tidak punya APK\n"
+                                + "• Zero-click terbaru yang belum punya indikator publik tidak akan terdeteksi\n"
+                                + "• Bisa salah tuduh: nama package dan sertifikat generik kadang dipakai aplikasi sah\n"
+                                + "• Aplikasi yang menyembunyikan diri dari daftar package tidak akan terlihat\n"
+                                + "• Hasil 'tidak ada indikator' harus dibaca sebagai 'tidak ditemukan bukti', "
+                                + "bukan 'terbukti bersih'",
                         13, Ui.MUTED, false));
 
         Ui.addCard(content,
@@ -565,6 +600,30 @@ public class MainActivity extends Activity {
             toast("Tersimpan: " + file.getAbsolutePath());
         } catch (Throwable t) {
             toast("Gagal menyimpan: " + t.getClass().getSimpleName());
+        } finally {
+            if (writer != null) {
+                try {
+                    writer.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private void exportJson() {
+        if (report == null) return;
+        FileWriter writer = null;
+        try {
+            File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            String name = "pindai-export-"
+                    + new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date()) + ".json";
+            File file = new File(dir, name);
+            writer = new FileWriter(file);
+            writer.write(Export.buildJson(this, report, iocStore));
+            toast("JSON tersimpan: " + file.getAbsolutePath());
+        } catch (Throwable t) {
+            toast("Gagal ekspor: " + t.getClass().getSimpleName());
         } finally {
             if (writer != null) {
                 try {

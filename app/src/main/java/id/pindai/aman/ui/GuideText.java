@@ -16,8 +16,8 @@ public final class GuideText {
             },
             {
                     "2. Putus semua sesi yang menempel",
-                    "• Google: myaccount.google.com › Keamanan › Perangkat Anda — keluarkan yang tidak dikenal.\n"
-                            + "• WhatsApp: Pengaturan › Perangkat tertaut — keluarkan semua yang tidak aktif dipakai.\n"
+                    "• WhatsApp: Pengaturan › Perangkat tertaut — keluarkan semua yang tidak aktif dipakai.\n"
+                            + "• Google: myaccount.google.com › Keamanan › Perangkat Anda — keluarkan yang tidak dikenal.\n"
                             + "• Telegram: Pengaturan › Perangkat — akhiri sesi lain.\n"
                             + "• Email lain, Instagram, Facebook: cek sesi aktif dan kunci perangkat yang tidak dikenal."
             },
@@ -37,6 +37,42 @@ public final class GuideText {
                     "Reset pabrik menghapus hampir semua spyware tingkat aplikasi, tetapi tidak selalu "
                             + "menghapus implant tingkat sistem. Setelah reset, pasang hanya aplikasi dari Play "
                             + "Store dan jangan langsung login ke semua akun."
+            }
+    };
+
+    public static final String[][] WHATSAPP = {
+            {
+                    "Jalur WhatsApp memang terdokumentasi",
+                    "Anda tidak salah ingat. Mei 2019 WhatsApp mengumumkan CVE-2019-3568: kelemahan buffer "
+                            + "overflow di tumpukan panggilan (VOIP). Penyerang hanya perlu menelepon nomor "
+                            + "target lewat WhatsApp — target TIDAK perlu mengangkat — dan Pegasus bisa tertanam. "
+                            + "Panggilan itu sering dihapus dari riwayat agar tidak ada bukti di aplikasi.\n\n"
+                            + "Versi yang terdampak: WhatsApp Android sebelum 2.19.134 dan WhatsApp Business Android "
+                            + "sebelum 2.19.44. Dokumen pengadilan WhatsApp (dilaporkan 2024) menunjukkan NSO juga "
+                            + "memakai jalur WhatsApp lain, 'Erised', yang baru netral setelah Mei 2020."
+            },
+            {
+                    "Konsekuensinya untuk pemeriksaan Anda",
+                    "Vektor seperti ini bersifat zero-click dan dirancang agar tidak meninggalkan jejak aplikasi, "
+                            + "berkas, atau ikon di HP. Dalam laporan Amnesty (2026), vektor zero-click Android pada "
+                            + "2018–2020 memang hanya lewat WhatsApp. Artinya: kalau HP Anda ditargetkan pada periode "
+                            + "itu, kemungkinan besar tidak ada sisa yang bisa dilihat aplikasi biasa — dan juga "
+                            + "tidak ada yang bisa dipakai untuk menyimpulkan HP Anda bersih."
+            },
+            {
+                    "Yang bisa dibuktikan dari HP ini",
+                    "Modul WhatsApp di aplikasi ini memeriksa: versi terpasang terhadap batas aman, apakah "
+                            + "WhatsApp dipasang dari toko resmi, apakah ada klon/mod WhatsApp, dan aplikasi lain "
+                            + "mana yang bisa membaca layar atau notifikasi WhatsApp. Yang TIDAK bisa dibaca: "
+                            + "basis data percakapan WhatsApp (butuh root atau backup tanpa enkripsi) dan riwayat "
+                            + "panggilan yang sudah dihapus penyerang."
+            },
+            {
+                    "Kalau Anda ingin jawaban yang lebih pasti",
+                    "Satu-satunya jalan yang tersisa adalah bukti di tingkat sistem: akuisisi AndroidQF, lalu "
+                            + "analisis MVT (langkah di bawah), dan bila perlu pengiriman sampel ke Amnesty "
+                            + "Security Lab atau SAFEnet. Semakin cepat dilakukan setelah kejadian, semakin besar "
+                            + "peluang jejaknya masih ada — tetapi setelah bertahun-tahun, peluangnya kecil."
             }
     };
 

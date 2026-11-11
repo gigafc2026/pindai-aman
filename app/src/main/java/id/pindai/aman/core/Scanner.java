@@ -10,7 +10,9 @@ import java.util.Arrays;
 import java.util.List;
 
 import id.pindai.aman.core.checks.AccessibilityCheck;
+import id.pindai.aman.core.checks.ApkFingerprintCheck;
 import id.pindai.aman.core.checks.AppInventoryCheck;
+import id.pindai.aman.core.checks.DefaultHandlerCheck;
 import id.pindai.aman.core.checks.DeviceAdminCheck;
 import id.pindai.aman.core.checks.MdmCheck;
 import id.pindai.aman.core.checks.NetworkCheck;
@@ -18,6 +20,7 @@ import id.pindai.aman.core.checks.NotificationAccessCheck;
 import id.pindai.aman.core.checks.RiskySettingsCheck;
 import id.pindai.aman.core.checks.SmsIocCheck;
 import id.pindai.aman.core.checks.SystemIntegrityCheck;
+import id.pindai.aman.core.checks.WhatsAppCheck;
 
 /** Runs every check on a background thread and reports back on the main thread. */
 public final class Scanner {
@@ -38,10 +41,13 @@ public final class Scanner {
     private List<Check> checks() {
         return Arrays.<Check>asList(
                 new AppInventoryCheck(),
+                new ApkFingerprintCheck(),
                 new AccessibilityCheck(),
                 new NotificationAccessCheck(),
                 new DeviceAdminCheck(),
                 new MdmCheck(),
+                new DefaultHandlerCheck(),
+                new WhatsAppCheck(),
                 new SystemIntegrityCheck(),
                 new NetworkCheck(),
                 new RiskySettingsCheck(),

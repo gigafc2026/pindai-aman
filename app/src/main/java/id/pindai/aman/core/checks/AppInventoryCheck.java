@@ -8,24 +8,27 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import id.pindai.aman.core.Check;
 import id.pindai.aman.core.CheckResult;
 import id.pindai.aman.core.Finding;
 import id.pindai.aman.core.IocStore;
+import id.pindai.aman.core.Perms;
 import id.pindai.aman.core.Severity;
 import id.pindai.aman.core.Texts;
 
 /**
- * Inventories installed packages and looks for spyware-shaped apps:
- * known campaign/stalkerware package names, icon-less apps holding sensitive
- * permissions, sideloaded apps with surveillance permissions, and dangerous
- * permission combinations.
+ * Inventories installed packages and looks for spyware-shaped apps. Permission
+ * combinations use GRANTED permissions (what the app can actually do), not just what
+ * it declares. Also flags unusual install locations and installs that cluster in time.
  */
 public final class AppInventoryCheck implements Check {
 
@@ -75,6 +78,9 @@ public final class AppInventoryCheck implements Check {
         List<String> sideloadedApps = new ArrayList<String>();
         List<String> combos = new ArrayList<String>();
         List<String> smsReaders = new ArrayList<String>();
+        List<String> oddLocations = new ArrayList<String>();
+        List<String> timed = new ArrayList<String>();
+        List<Long> sensitiveInstalls = new ArrayList<Long>();
 
         int inspected = 0;
         int thirdParty = 0;
@@ -99,19 +105,20 @@ public final class AppInventoryCheck implements Check {
 
             if (system) continue;
 
-            Set<String> perms = new HashSet<String>();
-            if (pi.requestedPermissions != null) {
-                for (String p : pi.requestedPermissions) {
-                    if (p != null) perms.add(p);
-                }
+            String sourceDir = ai.sourceDir == null ? "" : ai.sourceDir;
+            boolean oddPath = !(sourceDir.startsWith("/data/app/") || sourceDir.startsWith("/system/")
+                    || sourceDir.startsWith("/product/") || sourceDir.startsWith("/vendor/")
+                    || sourceDir.startsWith("/system_ext/") || sourceDir.startsWith("/apex/"));
+            if (oddPath && !sourceDir.isEmpty()) {
+                oddLocations.add(display + " — " + sourceDir);
             }
 
-            boolean sms = intersects(perms, SMS);
-            boolean call = intersects(perms, CALL);
-            boolean audio = intersects(perms, AUDIO);
-            boolean camera = intersects(perms, CAMERA);
-            boolean location = intersects(perms, LOCATION);
-            boolean contacts = intersects(perms, CONTACTS);
+            boolean sms = granted(context, pkg, SMS);
+            boolean call = granted(context, pkg, CALL);
+            boolean audio = granted(context, pkg, AUDIO);
+            boolean camera = granted(context, pkg, CAMERA);
+            boolean location = granted(context, pkg, LOCATION);
+            boolean contacts = granted(context, pkg, CONTACTS);
 
             int groups = 0;
             if (sms) groups++;
@@ -122,6 +129,10 @@ public final class AppInventoryCheck implements Check {
             if (contacts) groups++;
 
             String permSummary = summarize(sms, call, audio, camera, location, contacts);
+
+            if (groups >= 3) {
+                sensitiveInstalls.add(pi.firstInstallTime);
+            }
 
             if (!hasLauncher(pm, pkg) && groups >= 2) {
                 hiddenApps.add(display + " — " + permSummary);
@@ -140,6 +151,22 @@ public final class AppInventoryCheck implements Check {
                 combos.add(display + " — " + permSummary);
             } else if (sms) {
                 smsReaders.add(display);
+            }
+        }
+
+        // Apps holding several sensitive grants, installed within 15 minutes of each other.
+        Collections.sort(sensitiveInstalls);
+        int cluster = 0;
+        for (int i = 1; i < sensitiveInstalls.size(); i++) {
+            long gap = sensitiveInstalls.get(i) - sensitiveInstalls.get(i - 1);
+            if (gap > 0 && gap <= 15L * 60L * 1000L) {
+                cluster++;
+                if (cluster <= 3) {
+                    timed.add(new java.text.SimpleDateFormat("d MMM yyyy HH:mm", new Locale("id", "ID"))
+                            .format(new java.util.Date(sensitiveInstalls.get(i - 1)))
+                            + " dan " + new java.text.SimpleDateFormat("HH:mm", new Locale("id", "ID"))
+                            .format(new java.util.Date(sensitiveInstalls.get(i))));
+                }
             }
         }
 
@@ -169,7 +196,7 @@ public final class AppInventoryCheck implements Check {
         if (!hiddenApps.isEmpty()) {
             findings.add(new Finding(Severity.HIGH,
                     "Aplikasi tanpa ikon dengan izin sensitif",
-                    "Aplikasi berikut tidak punya ikon di launcher tetapi meminta kombinasi izin sensitif. "
+                    "Aplikasi berikut tidak punya ikon di launcher tetapi memegang kombinasi izin sensitif. "
                             + "Pola ini lazim pada aplikasi pemantau yang sengaja disembunyikan.",
                     Texts.bullets(hiddenApps, 12),
                     "Periksa di Pengaturan › Aplikasi › Lihat semua aplikasi (aktifkan tampilkan aplikasi sistem). "
@@ -179,8 +206,8 @@ public final class AppInventoryCheck implements Check {
         if (!combos.isEmpty()) {
             findings.add(new Finding(Severity.HIGH,
                     "Kombinasi izin berpola pengawasan",
-                    "Aplikasi berikut meminta SMS bersama mikrofon, kamera, atau lokasi — kombinasi yang "
-                            + "hampir tidak dibutuhkan aplikasi biasa.",
+                    "Aplikasi berikut benar-benar memegang izin SMS bersama mikrofon, kamera, atau lokasi — "
+                            + "kombinasi yang hampir tidak dibutuhkan aplikasi biasa.",
                     Texts.bullets(combos, 12),
                     "Cabut izin yang tidak esensial sekarang, lalu verifikasi aplikasinya dengan MVT."));
         }
@@ -188,7 +215,7 @@ public final class AppInventoryCheck implements Check {
         if (!sideloadedApps.isEmpty()) {
             findings.add(new Finding(Severity.MEDIUM,
                     "Aplikasi sideload dengan banyak izin sensitif",
-                    "Aplikasi ini tidak dipasang dari toko aplikasi resmi dan meminta banyak izin sensitif "
+                    "Aplikasi ini tidak dipasang dari toko aplikasi resmi dan memegang banyak izin sensitif "
                             + "(pemasangan lewat file APK atau ADB).",
                     Texts.bullets(sideloadedApps, 12),
                     "Pastikan Anda sendiri yang memasangnya. Jika tidak, ini jalur masuk yang paling umum "
@@ -197,15 +224,45 @@ public final class AppInventoryCheck implements Check {
 
         if (!smsReaders.isEmpty()) {
             findings.add(new Finding(Severity.MEDIUM,
-                    "Aplikasi meminta izin membaca SMS",
+                    "Aplikasi memegang izin membaca SMS",
                     "Hampir tidak ada aplikasi sah di Android modern yang perlu membaca seluruh isi SMS "
                             + "(kode OTP bisa dicuri lewat izin ini).",
                     Texts.bullets(smsReaders, 12),
                     "Cabut izin SMS aplikasi tersebut kecuali Anda yakin betul kegunaannya."));
         }
 
-        String note = inspected + " package diperiksa, " + thirdParty + " di antaranya aplikasi pihak ketiga.";
+        if (!oddLocations.isEmpty()) {
+            findings.add(new Finding(Severity.MEDIUM,
+                    "Aplikasi dipasang dari lokasi tidak biasa",
+                    "APK aplikasi ini berada di luar direktori pemasangan normal. Ini ciri pemasangan paksa "
+                            + "lewat shell/ADB, yang juga dipakai untuk menanam aplikasi tanpa jejak di launcher.",
+                    Texts.bullets(oddLocations, 10),
+                    "Jika Anda tidak memasangnya lewat komputer, anggap ini mencurigakan."));
+        }
+
+        if (!timed.isEmpty()) {
+            findings.add(new Finding(Severity.MEDIUM,
+                    "Beberapa aplikasi berizin sensitif dipasang berdekatan",
+                    "Aplikasi dengan izin sensitif dipasang dalam rentang waktu singkat. Pemasangan beruntun "
+                            + "seperti ini kadang dilakukan seseorang yang memegang HP Anda sebentar.",
+                    Texts.bullets(timed, 6),
+                    "Cocokkan dengan ingatan Anda: apakah Anda memasang aplikasi pada waktu tersebut?"));
+        }
+
+        String note = inspected + " package diperiksa, " + thirdParty + " aplikasi pihak ketiga.";
         return CheckResult.run(name(), note, findings);
+    }
+
+    private static boolean granted(Context context, String pkg, Set<String> perms) {
+        for (String perm : perms) {
+            try {
+                if (context.getPackageManager().checkPermission(perm, pkg) == PackageManager.PERMISSION_GRANTED) {
+                    return true;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return false;
     }
 
     private static String safeLabel(PackageManager pm, ApplicationInfo ai) {
@@ -215,13 +272,6 @@ public final class AppInventoryCheck implements Check {
         } catch (Throwable ignored) {
         }
         return ai.packageName;
-    }
-
-    private static boolean intersects(Set<String> perms, Set<String> wanted) {
-        for (String w : wanted) {
-            if (perms.contains(w)) return true;
-        }
-        return false;
     }
 
     private static boolean hasLauncher(PackageManager pm, String pkg) {
@@ -235,7 +285,6 @@ public final class AppInventoryCheck implements Check {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private static String installerOf(PackageManager pm, String pkg) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -250,7 +299,6 @@ public final class AppInventoryCheck implements Check {
 
     private static String summarize(boolean sms, boolean call, boolean audio, boolean camera,
                                     boolean location, boolean contacts) {
-        StringBuilder sb = new StringBuilder("izin: ");
         List<String> parts = new ArrayList<String>();
         if (sms) parts.add("SMS");
         if (call) parts.add("log panggilan");
@@ -258,10 +306,16 @@ public final class AppInventoryCheck implements Check {
         if (camera) parts.add("kamera");
         if (location) parts.add("lokasi");
         if (contacts) parts.add("kontak");
+        StringBuilder sb = new StringBuilder("izin aktif: ");
         for (int i = 0; i < parts.size(); i++) {
             if (i > 0) sb.append(", ");
             sb.append(parts.get(i));
         }
         return sb.toString();
+    }
+
+    /** Unused placeholder to keep the file self-documenting about permission naming. */
+    static String[] surveillancePermissions() {
+        return Perms.SURVEILLANCE;
     }
 }
