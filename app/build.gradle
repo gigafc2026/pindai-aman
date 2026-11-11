@@ -1,0 +1,69 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Release signing material lives OUTSIDE this repository, by design:
+//   %USERPROFILE%\keys\pindai-aman\pindai-release.jks
+//   %USERPROFILE%\keys\pindai-aman\keystore.properties
+// Override the properties file location with -Ppindai.signing.file=... or
+// the PINDAI_SIGNING_FILE environment variable.
+def signingPropsPath = System.getProperty("pindai.signing.file")
+        ?: System.getenv("PINDAI_SIGNING_FILE")
+        ?: new File(System.getProperty("user.home"), "keys/pindai-aman/keystore.properties").absolutePath
+def signingPropsFile = new File(signingPropsPath)
+def signingProps = new Properties()
+if (signingPropsFile.exists()) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+}
+def hasReleaseSigning = signingPropsFile.exists() && signingProps.getProperty("storeFile") != null
+
+android {
+    namespace 'id.pindai.aman'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'id.pindai.aman'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+        resourceConfigurations += ['in']
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(signingProps.getProperty("storeFile"))
+                storePassword signingProps.getProperty("storePassword")
+                keyAlias signingProps.getProperty("keyAlias")
+                keyPassword signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            // Falls back to the debug key only when no external keystore is present,
+            // so the project still builds on a machine without the release key.
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+// This app intentionally declares no external dependencies: it only uses the
+// Android framework so it can be built and audited offline.
+dependencies {
+}

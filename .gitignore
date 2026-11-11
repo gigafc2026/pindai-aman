@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+.tmp-ioc/
+*.iml
+.idea/
+.DS_Store
+build.log
+build-release.log
+.freebuff/
