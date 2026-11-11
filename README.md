@@ -126,3 +126,27 @@ app/src/main/java/id/pindai/aman/
 * Tidak mengklaim "bersih"; hanya melaporkan kecocokan indikator dan konfigurasi berisiko.
 * Bisa salah tuduh pada aplikasi sah dengan nama package generik — karena itu setiap temuan
   menyertakan bukti dan saran verifikasi, bukan kesimpulan otomatis.
+
+## 7. Rilis & penandatanganan
+
+APK rilis ditandatangani dengan kunci **4096-bit RSA** yang disimpan **di luar repo**:
+
+- `%USERPROFILE%\keys\pindai-aman\pindai-release.jks`
+- `%USERPROFILE%\keys\pindai-aman\keystore.properties` (kata sandi, izin berkas 600)
+
+`app/build.gradle` membaca lokasi itu secara default, atau lewat
+`-Ppindai.signing.file=...` / variabel lingkungan `PINDAI_SIGNING_FILE`.
+Bila berkas tidak ditemukan, build rilis jatuh ke kunci debug agar proyek tetap bisa
+dibangun di mesin lain (tanda tangan debug tidak layak untuk distribusi).
+
+```bash
+gradle app:assembleRelease
+# hasil: app/build/outputs/apk/release/app-release.apk
+```
+
+Sertifikat saat ini: `SHA-256 f07d0425982fef031d1e0926d71c849d8a0f02b7e63f7ec0b6e7e9ad21fc89ef`
+(RSA 4096, v2 signing scheme, berlaku sampai 2056).
+
+**Cadangkan `pindai-release.jks` + `keystore.properties`.** Tanpa kunci ini Anda tidak bisa
+merilis pembaruan yang dapat dipasang menimpa versi lama — Android menolak update dengan
+tanda tangan berbeda. Jangan pernah commit kunci atau kata sandinya.
